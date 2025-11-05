@@ -10,6 +10,7 @@ import { JobsModule } from './jobs/jobs.module';
 import { LocationsModule } from './locations/locations.module';
 import { CountriesModule } from './countries/countries.module';
 import { RegionsModule } from './regions/regions.module';
+import { McpModule } from './mcp/mcp.module';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { RegionsModule } from './regions/regions.module';
     LocationsModule,
     CountriesModule,
     RegionsModule,
+    McpModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "hr-management": {
+      "url": "http://localhost:3000/mcp",
+      "transport": "http",
+      "headers": {
+        "Content-Type": "application/json"
+      }
+    }
+  },
+  "context7": {
+    "url": "http://localhost:3000/mcp",
+    "headers": {
+      "CONTEXT7_API_KEY": "ctx7sk-6b6f8b84-808a-451e-a35d-56541cf1b21a"
+    }
+  }
+}
+
