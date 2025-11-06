@@ -36,6 +36,20 @@ The HR database includes 7 interconnected tables:
 - **Locations** → in Countries
 - **Countries** → in Regions
 
+## 🤖 MCP Server (Model Context Protocol)
+
+This project includes an **MCP server** for AI assistants like Cursor to interact with the database using natural language!
+
+See [MCP_SETUP_GUIDE.md](./MCP_SETUP_GUIDE.md) for complete setup instructions.
+
+**Quick MCP Setup:**
+1. `docker exec -i hr-mysql mysql -u root -proot hr < database/create-mcp-users-table.sql`
+2. `npm run build`
+3. Configure `mcp.json` in Cursor (see MCP_SETUP_GUIDE.md)
+4. Ask Cursor: "Show me all MCP users"
+
+---
+
 ## 📋 Prerequisites
 
 Before running this project, make sure you have the following installed:
