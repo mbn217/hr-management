@@ -1,58 +1,67 @@
-# MCP Module - Model Context Protocol
+# MCP Module - Model Context Protocol (using @rekog/mcp-nest)
 
-This module implements a **Model Context Protocol (MCP)** server that acts as a bridge between AI assistants (like Cursor) and your HR Management REST API.
+This module implements a **Model Context Protocol (MCP)** server using the official `@rekog/mcp-nest` package, which provides a clean, NestJS-native way to expose tools to AI assistants like Cursor.
 
-## 🚀 How It Works
+## 🚀 Architecture
 
-The MCP server **calls your existing REST API endpoints** instead of accessing the database directly. This provides:
-
-- ✅ **Single source of truth** - All business logic stays in your NestJS API
-- ✅ **No database duplication** - MCP server is a thin wrapper
-- ✅ **Easy to extend** - Add new tools by wrapping existing endpoints
-- ✅ **Consistent validation** - Uses your existing DTOs and validators
+The MCP server is built using `@rekog/mcp-nest` and integrates seamlessly into the NestJS application:
 
 ```
-┌─────────────┐
-│   Cursor    │ "Show me all employees"
-└──────┬──────┘
-       │ stdio
-       ▼
-┌─────────────┐
-│ MCP Server  │ Translates to HTTP request
-└──────┬──────┘
-       │ HTTP
-       ▼
-┌─────────────┐
-│  NestJS API │ GET /employees
-│  (port 3000)│
-└──────┬──────┘
-       │
-       ▼
-┌─────────────┐
-│   MySQL DB  │
-└─────────────┘
+Cursor AI → MCP Server (stdio) → Tool Classes → HTTP → NestJS API → MySQL
 ```
 
-## 🛠️ Available Tools
+**Benefits:**
+- ✅ **NestJS-native** - Uses decorators and dependency injection
+- ✅ **Type-safe** - Zod schemas for parameter validation  
+- ✅ **Clean code** - Tools are simple injectable classes
+- ✅ **Easy to extend** - Just add `@Tool()` decorators
+- ✅ **API proxy** - Tools call your existing REST endpoints
 
-### Employee Management
+---
+
+## 📦 Tools Structure
+
+Tools are organized by domain:
+
+```
+src/mcp/tools/
+├── employees.tool.ts    # 5 employee-related tools
+├── departments.tool.ts  # 2 department tools
+└── jobs.tool.ts         # 2 job tools
+```
+
+Each tool class:
+- Uses `@Injectable()` decorator (standard NestJS)
+- Methods decorated with `@Tool()` become MCP tools
+- Parameters validated with Zod schemas
+- Makes HTTP requests to your API
+
+---
+
+## 🛠️ Available Tools (9 Total)
+
+### Employee Management (5 tools)
 
 #### 1. getEmployees
 Get all employees or filter by department/manager.
 
-**Input:**
-- `departmentId` (number, optional): Filter by department
-- `managerId` (number, optional): Filter by manager
+```typescript
+@Tool({
+  name: 'getEmployees',
+  description: 'Get all employees from the HR database...',
+  parameters: z.object({
+    departmentId: z.number().optional(),
+    managerId: z.number().optional(),
+  }),
+})
+```
 
 **Calls:** `GET /employees?departmentId=X&managerId=Y`
 
 ---
 
 #### 2. getEmployeeById
-Get detailed information about a specific employee.
-
-**Input:**
-- `id` (number, required): Employee ID
+Get specific employee by ID.
 
 **Calls:** `GET /employees/:id`
 
@@ -61,27 +70,12 @@ Get detailed information about a specific employee.
 #### 3. createEmployee
 Create a new employee.
 
-**Input:**
-- `first_name` (string, optional)
-- `last_name` (string, required)
-- `email` (string, required)
-- `phone_number` (string, optional)
-- `hire_date` (string, required) - YYYY-MM-DD format
-- `job_id` (number, required)
-- `salary` (number, required)
-- `manager_id` (number, optional)
-- `department_id` (number, optional)
-
 **Calls:** `POST /employees`
 
 ---
 
 #### 4. updateEmployee
 Update an existing employee.
-
-**Input:**
-- `id` (number, required): Employee ID
-- Any fields from createEmployee (all optional)
 
 **Calls:** `PATCH /employees/:id`
 
@@ -90,14 +84,11 @@ Update an existing employee.
 #### 5. deleteEmployee
 Delete an employee by ID.
 
-**Input:**
-- `id` (number, required): Employee ID
-
 **Calls:** `DELETE /employees/:id`
 
 ---
 
-### Department Management
+### Department Management (2 tools)
 
 #### 6. getDepartments
 Get all departments.
@@ -107,16 +98,13 @@ Get all departments.
 ---
 
 #### 7. getDepartmentById
-Get a specific department by ID.
-
-**Input:**
-- `id` (number, required): Department ID
+Get specific department by ID.
 
 **Calls:** `GET /departments/:id`
 
 ---
 
-### Job Management
+### Job Management (2 tools)
 
 #### 8. getJobs
 Get all job titles and salary ranges.
@@ -126,10 +114,7 @@ Get all job titles and salary ranges.
 ---
 
 #### 9. getJobById
-Get a specific job by ID.
-
-**Input:**
-- `id` (number, required): Job ID
+Get specific job by ID.
 
 **Calls:** `GET /jobs/:id`
 
@@ -137,24 +122,47 @@ Get a specific job by ID.
 
 ## 📋 Setup
 
-### 1. Build the MCP Server
+### 1. Tools are Already Registered
+
+The tools are registered in `app.module.ts`:
+
+```typescript
+@Module({
+  imports: [
+    McpModule.forRoot({
+      name: 'hr-management-mcp',
+      version: '1.0.0',
+    }),
+    // ... other modules
+  ],
+  providers: [
+    AppService,
+    EmployeesTool,      // ← Registered here
+    DepartmentsTool,    // ← Registered here
+    JobsTool,           // ← Registered here
+  ],
+})
+export class AppModule {}
+```
+
+### 2. Build the Project
 
 ```bash
 npm run build
 ```
 
-This creates `dist/mcp.server.js`.
+This creates `dist/mcp-main.js` which Cursor will execute.
 
-### 2. Configure Cursor
+### 3. Configure Cursor
 
-Add to your Cursor's `mcp.json` (see `mcp.json.example`):
+Add to your Cursor's `mcp.json`:
 
 ```json
 {
   "mcpServers": {
     "hr-management": {
       "command": "node",
-      "args": ["C:\\Users\\YourUsername\\path\\to\\hr-management\\dist\\mcp.server.js"],
+      "args": ["C:\\Users\\YourUsername\\path\\to\\hr-management\\dist\\mcp-main.js"],
       "env": {
         "API_BASE_URL": "http://localhost:3000"
       }
@@ -163,124 +171,116 @@ Add to your Cursor's `mcp.json` (see `mcp.json.example`):
 }
 ```
 
-**Important:**
-- Use the **absolute path** to `dist/mcp.server.js`
-- Ensure your NestJS API is running on port 3000
-- Use `API_BASE_URL` env var to change the API endpoint
+### 4. Start Your API
 
-### 3. Start Your API
-
-The MCP server needs your NestJS API to be running:
+The MCP server needs your API running:
 
 ```bash
 npm run start:dev
 ```
 
-This starts the API on `http://localhost:3000`.
+### 5. Restart Cursor
 
-### 4. Restart Cursor
-
-Completely close and reopen Cursor for the MCP configuration to take effect.
+Completely close and reopen Cursor.
 
 ---
 
-## 📝 Usage in Cursor
+## 🎯 Adding New Tools
 
-Once configured, you can interact with your HR API through natural language:
+Adding a new tool is super simple with `@rekog/mcp-nest`!
 
-### Examples:
+### Example: Add a "getLocations" tool
 
-**Get all employees:**
-```
-"Show me all employees"
-```
-
-**Filter employees by department:**
-```
-"Get all employees in department 5"
-```
-
-**Get specific employee:**
-```
-"Show me employee with ID 100"
-```
-
-**Create a new employee:**
-```
-"Create a new employee named John Doe with email john.doe@company.com, 
-hired on 2024-01-15, job ID 5, salary 75000, in department 3"
-```
-
-**Update an employee:**
-```
-"Update employee 105 to change their salary to 85000 and department to 4"
-```
-
-**Delete an employee:**
-```
-"Delete employee with ID 110"
-```
-
-**Get departments:**
-```
-"Show me all departments"
-```
-
-**Get jobs:**
-```
-"What job positions are available?"
-```
-
----
-
-## 🔧 Adding New Tools
-
-To add a new tool (e.g., for Locations):
-
-### Step 1: Define the tool in `src/mcp.server.ts`
+1. **Create or update tool class:**
 
 ```typescript
-{
-  name: 'getLocations',
-  description: 'Get all office locations',
-  inputSchema: {
-    type: 'object',
-    properties: {},
-  },
+// src/mcp/tools/locations.tool.ts
+import { Injectable } from '@nestjs/common';
+import { Tool, Context } from '@rekog/mcp-nest';
+import { z } from 'zod';
+
+@Injectable()
+export class LocationsTool {
+  private readonly apiBaseUrl =
+    process.env.API_BASE_URL || 'http://localhost:3000';
+
+  @Tool({
+    name: 'getLocations',
+    description: 'Get all office locations',
+    parameters: z.object({}),
+  })
+  async getLocations(_params: any, context: Context) {
+    const response = await fetch(`${this.apiBaseUrl}/locations`);
+    const data = await response.json();
+
+    return {
+      content: [
+        {
+          type: 'text' as const,
+          text: JSON.stringify(data, null, 2),
+        },
+      ],
+    };
+  }
 }
 ```
 
-### Step 2: Add the handler function
+2. **Register in app.module.ts:**
 
 ```typescript
-async function handleGetLocations() {
-  const data = await fetchAPI('/locations');
+import { LocationsTool } from './mcp/tools/locations.tool';
+
+@Module({
+  // ...
+  providers: [
+    AppService,
+    EmployeesTool,
+    DepartmentsTool,
+    JobsTool,
+    LocationsTool,  // ← Add here
+  ],
+})
+export class AppModule {}
+```
+
+3. **Rebuild and restart Cursor:**
+
+```bash
+npm run build
+# Restart Cursor
+```
+
+That's it! Your new tool is available.
+
+---
+
+## 📝 Tool Method Signature
+
+Every tool method follows this pattern:
+
+```typescript
+@Tool({
+  name: 'toolName',
+  description: 'What the tool does',
+  parameters: z.object({
+    // Zod schema for parameters
+  }),
+})
+async toolMethod(params: any, context: Context) {
+  // context.reportProgress() - optional progress updates
+  // Make HTTP call to your API
+  // Return formatted response
+  
   return {
     content: [
       {
-        type: 'text',
-        text: JSON.stringify(data, null, 2),
+        type: 'text' as const,
+        text: 'Response text',
       },
     ],
   };
 }
 ```
-
-### Step 3: Add to the switch statement
-
-```typescript
-case 'getLocations':
-  result = await handleGetLocations();
-  break;
-```
-
-### Step 4: Rebuild
-
-```bash
-npm run build:mcp
-```
-
-That's it! Your new tool is now available in Cursor.
 
 ---
 
@@ -288,55 +288,56 @@ That's it! Your new tool is now available in Cursor.
 
 ### Issue: "Failed to fetch http://localhost:3000/..."
 
-**Solutions:**
-1. ✅ Ensure NestJS API is running: `npm run start:dev`
-2. ✅ Check the API is accessible: `curl http://localhost:3000/employees`
-3. ✅ Verify `API_BASE_URL` in `mcp.json` is correct
+**Problem:** MCP can't reach your API
 
-### Issue: "Loading tools..." never completes
-
-**Solutions:**
-1. ✅ Check the path in `mcp.json` is absolute and correct
-2. ✅ Rebuild: `npm run build`
-3. ✅ Completely restart Cursor
-
-### Issue: Tools work but return errors
-
-**Solutions:**
-1. ✅ Check API logs for error details
-2. ✅ Verify the endpoint works directly: `curl http://localhost:3000/employees`
-3. ✅ Check that database is running: `docker ps`
-
-### Issue: "API request failed (404)"
-
-**Solutions:**
-1. ✅ Verify the endpoint exists in your NestJS API
-2. ✅ Check the URL being called in the MCP server logs
-3. ✅ Ensure you're using the correct HTTP method (GET, POST, etc.)
+**Fix:**
+1. ✅ Start your API: `npm run start:dev`
+2. ✅ Test manually: `curl http://localhost:3000/employees`
+3. ✅ Check `API_BASE_URL` in `mcp.json`
 
 ---
 
-## 🔒 Security Notes
+### Issue: "Loading tools..." forever
 
-- The MCP server runs **locally** on your machine
-- It only calls your **local API** (no external requests)
-- API credentials are managed by your NestJS app
-- Consider adding authentication headers if needed
+**Problem:** Cursor can't start MCP server
+
+**Fix:**
+1. ✅ Use absolute path in `mcp.json`
+2. ✅ Rebuild: `npm run build`
+3. ✅ Verify file exists: `ls dist/mcp-main.js`
+4. ✅ Completely restart Cursor
+
+---
+
+### Issue: Tools work but return errors
+
+**Problem:** API is reachable but has issues
+
+**Fix:**
+1. ✅ Check API logs in terminal
+2. ✅ Ensure MySQL is running: `docker ps`
+3. ✅ Test endpoint directly: `curl http://localhost:3000/employees`
+
+---
+
+## 🎉 Benefits of @rekog/mcp-nest
+
+1. **Clean Code**: Tools are simple classes with decorators
+2. **Type Safety**: Zod schemas validate parameters
+3. **NestJS Integration**: Uses DI, lifecycle hooks, etc.
+4. **Progress Updates**: Built-in `context.reportProgress()`
+5. **Easy Testing**: Tools are injectable services
+6. **Scalable**: Add tools without touching bootstrap code
 
 ---
 
 ## 📚 Resources
 
-- [MCP SDK Documentation](https://github.com/modelcontextprotocol/sdk)
-- [Cursor MCP Setup](https://docs.cursor.com/mcp)
-- [NestJS Documentation](https://docs.nestjs.com/)
+- [@rekog/mcp-nest GitHub](https://github.com/rekog-labs/mcp-nest)
+- [MCP Documentation](https://modelcontextprotocol.io/)
+- [Zod Documentation](https://zod.dev/)
 
 ---
 
-## 🎉 Benefits of This Architecture
+**Happy MCP development! 🤖✨**
 
-1. **Separation of Concerns**: MCP server doesn't need to know about database schemas
-2. **Reusability**: Any tool that can call your API can use these endpoints
-3. **Consistency**: Same validation and error handling as your API
-4. **Scalability**: Easy to add new tools by wrapping new endpoints
-5. **Testability**: Test your API independently of the MCP server

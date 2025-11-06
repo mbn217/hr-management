@@ -2,7 +2,7 @@
   "mcpServers": {
     "hr-management": {
       "command": "node",
-      "args": ["C:\\Users\\MohamedNheri(US)\\angular-projects\\hr-management\\dist\\mcp.server.js"],
+      "args": ["C:\\Users\\MohamedNheri(US)\\angular-projects\\hr-management\\dist\\mcp-main.js"],
       "env": {
         "API_BASE_URL": "http://localhost:3000"
       }
