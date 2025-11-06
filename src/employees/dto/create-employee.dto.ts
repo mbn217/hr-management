@@ -8,7 +8,6 @@ import {
   IsPositive,
   IsOptional,
   IsDateString,
-  IsDecimal,
 } from 'class-validator';
 
 export class CreateEmployeeDto {

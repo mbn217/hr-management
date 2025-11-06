@@ -14,7 +14,7 @@ const API_BASE_URL = process.env.API_BASE_URL || 'http://localhost:3000';
 // Helper function to make HTTP requests
 async function fetchAPI(endpoint: string, options: RequestInit = {}) {
   const url = `${API_BASE_URL}${endpoint}`;
-  
+
   try {
     const response = await fetch(url, {
       headers: {
@@ -44,7 +44,8 @@ async function fetchAPI(endpoint: string, options: RequestInit = {}) {
 const tools: Tool[] = [
   {
     name: 'getEmployees',
-    description: 'Get all employees from the HR database. Can optionally filter by department ID or manager ID.',
+    description:
+      'Get all employees from the HR database. Can optionally filter by department ID or manager ID.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -61,7 +62,8 @@ const tools: Tool[] = [
   },
   {
     name: 'getEmployeeById',
-    description: 'Get a specific employee by their ID. Returns detailed information including job, department, manager, and subordinates.',
+    description:
+      'Get a specific employee by their ID. Returns detailed information including job, department, manager, and subordinates.',
     inputSchema: {
       type: 'object',
       properties: {
