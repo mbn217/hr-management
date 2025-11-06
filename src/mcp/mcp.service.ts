@@ -232,34 +232,72 @@ export class McpService {
 
   async handleHttpRequest(body: any) {
     try {
-      const { method, params } = body;
+      const { jsonrpc, id, method, params } = body;
 
-      if (method === 'tools/list') {
-        return {
+      // Handle JSON-RPC 2.0 format (for Cursor and other MCP clients)
+      const isJsonRpc = jsonrpc === '2.0';
+
+      if (method === 'tools/list' || method === 'initialize') {
+        const result = {
           tools: this.tools,
         };
+        
+        if (isJsonRpc) {
+          return {
+            jsonrpc: '2.0',
+            id: id || 1,
+            result: result,
+          };
+        }
+        return result;
       }
 
       if (method === 'tools/call') {
         const { name, arguments: args } = params;
+        let result;
 
         switch (name) {
           case 'getUsers':
-            return await this.handleGetUsers();
+            result = await this.handleGetUsers();
+            break;
           case 'createUser':
-            return await this.handleCreateUser(args);
+            result = await this.handleCreateUser(args);
+            break;
           case 'getUserById':
-            return await this.handleGetUserById(args);
+            result = await this.handleGetUserById(args);
+            break;
           case 'deleteUser':
-            return await this.handleDeleteUser(args);
+            result = await this.handleDeleteUser(args);
+            break;
           default:
             throw new Error(`Unknown tool: ${name}`);
         }
+
+        if (isJsonRpc) {
+          return {
+            jsonrpc: '2.0',
+            id: id || 1,
+            result: result,
+          };
+        }
+        return result;
       }
 
       throw new Error(`Unknown method: ${method}`);
     } catch (error) {
       this.logger.error(`HTTP request error: ${error.message}`, error.stack);
+      
+      // Return JSON-RPC error format if applicable
+      if (body.jsonrpc === '2.0') {
+        return {
+          jsonrpc: '2.0',
+          id: body.id || 1,
+          error: {
+            code: -32603,
+            message: error.message,
+          },
+        };
+      }
       throw error;
     }
   }
