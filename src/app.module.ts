@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { McpModule } from '@rekog/mcp-nest';
+import { McpModule, McpTransportType } from '@rekog/mcp-nest';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { typeOrmConfig } from './config/typeorm.config';
@@ -25,6 +25,7 @@ import { JobsTool } from './mcp/tools/jobs.tool';
     McpModule.forRoot({
       name: 'hr-management-mcp',
       version: '1.0.0',
+      transport: McpTransportType.STDIO,
     }),
     EmployeesModule,
     DepartmentsModule,
