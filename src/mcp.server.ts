@@ -7,75 +7,221 @@ import {
   ListToolsRequestSchema,
   Tool,
 } from '@modelcontextprotocol/sdk/types.js';
-import { createConnection } from 'typeorm';
-import { User } from './mcp/entities/user.entity.js';
-import { config } from 'dotenv';
 
-// Load environment variables
-config();
+// API Base URL - defaults to localhost:3000
+const API_BASE_URL = process.env.API_BASE_URL || 'http://localhost:3000';
 
-// Define tools
+// Helper function to make HTTP requests
+async function fetchAPI(endpoint: string, options: RequestInit = {}) {
+  const url = `${API_BASE_URL}${endpoint}`;
+  
+  try {
+    const response = await fetch(url, {
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers,
+      },
+      ...options,
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(`API request failed (${response.status}): ${errorText}`);
+    }
+
+    // Handle 204 No Content
+    if (response.status === 204) {
+      return { success: true, message: 'Operation completed successfully' };
+    }
+
+    return await response.json();
+  } catch (error: any) {
+    throw new Error(`Failed to fetch ${url}: ${error.message}`);
+  }
+}
+
+// Define MCP tools
 const tools: Tool[] = [
   {
-    name: 'getUsers',
-    description: 'Retrieve all users from the database. Returns a list of users with their details.',
-    inputSchema: {
-      type: 'object',
-      properties: {},
-    },
-  },
-  {
-    name: 'createUser',
-    description: 'Create a new user in the database. Requires name and email, with optional role.',
+    name: 'getEmployees',
+    description: 'Get all employees from the HR database. Can optionally filter by department ID or manager ID.',
     inputSchema: {
       type: 'object',
       properties: {
-        name: {
-          type: 'string',
-          description: 'User full name (2-100 characters)',
-          minLength: 2,
-          maxLength: 100,
+        departmentId: {
+          type: 'number',
+          description: 'Filter employees by department ID (optional)',
         },
-        email: {
-          type: 'string',
-          description: 'User email address (must be unique)',
-          format: 'email',
-          maxLength: 100,
-        },
-        role: {
-          type: 'string',
-          description: 'User role (optional, e.g., admin, user, manager)',
-          maxLength: 50,
+        managerId: {
+          type: 'number',
+          description: 'Filter employees by manager ID (optional)',
         },
       },
-      required: ['name', 'email'],
     },
   },
   {
-    name: 'getUserById',
-    description: 'Get a specific user by their ID',
+    name: 'getEmployeeById',
+    description: 'Get a specific employee by their ID. Returns detailed information including job, department, manager, and subordinates.',
     inputSchema: {
       type: 'object',
       properties: {
         id: {
           type: 'number',
-          description: 'User ID',
-          minimum: 1,
+          description: 'Employee ID',
         },
       },
       required: ['id'],
     },
   },
   {
-    name: 'deleteUser',
-    description: 'Delete a user by their ID',
+    name: 'createEmployee',
+    description: 'Create a new employee in the HR system.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        first_name: {
+          type: 'string',
+          description: 'Employee first name (optional, max 20 characters)',
+        },
+        last_name: {
+          type: 'string',
+          description: 'Employee last name (required, max 25 characters)',
+        },
+        email: {
+          type: 'string',
+          description: 'Employee email (required, must be unique, max 25 characters)',
+        },
+        phone_number: {
+          type: 'string',
+          description: 'Phone number (optional, max 20 characters)',
+        },
+        hire_date: {
+          type: 'string',
+          description: 'Hire date in YYYY-MM-DD format (required)',
+        },
+        job_id: {
+          type: 'number',
+          description: 'Job ID (required)',
+        },
+        salary: {
+          type: 'number',
+          description: 'Salary (required)',
+        },
+        manager_id: {
+          type: 'number',
+          description: 'Manager ID (optional)',
+        },
+        department_id: {
+          type: 'number',
+          description: 'Department ID (optional)',
+        },
+      },
+      required: ['last_name', 'email', 'hire_date', 'job_id', 'salary'],
+    },
+  },
+  {
+    name: 'updateEmployee',
+    description: 'Update an existing employee by ID.',
     inputSchema: {
       type: 'object',
       properties: {
         id: {
           type: 'number',
-          description: 'User ID to delete',
-          minimum: 1,
+          description: 'Employee ID to update',
+        },
+        first_name: {
+          type: 'string',
+          description: 'Employee first name (optional)',
+        },
+        last_name: {
+          type: 'string',
+          description: 'Employee last name (optional)',
+        },
+        email: {
+          type: 'string',
+          description: 'Employee email (optional)',
+        },
+        phone_number: {
+          type: 'string',
+          description: 'Phone number (optional)',
+        },
+        hire_date: {
+          type: 'string',
+          description: 'Hire date in YYYY-MM-DD format (optional)',
+        },
+        job_id: {
+          type: 'number',
+          description: 'Job ID (optional)',
+        },
+        salary: {
+          type: 'number',
+          description: 'Salary (optional)',
+        },
+        manager_id: {
+          type: 'number',
+          description: 'Manager ID (optional)',
+        },
+        department_id: {
+          type: 'number',
+          description: 'Department ID (optional)',
+        },
+      },
+      required: ['id'],
+    },
+  },
+  {
+    name: 'deleteEmployee',
+    description: 'Delete an employee by their ID.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: {
+          type: 'number',
+          description: 'Employee ID to delete',
+        },
+      },
+      required: ['id'],
+    },
+  },
+  {
+    name: 'getDepartments',
+    description: 'Get all departments from the HR database.',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+    },
+  },
+  {
+    name: 'getDepartmentById',
+    description: 'Get a specific department by ID.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: {
+          type: 'number',
+          description: 'Department ID',
+        },
+      },
+      required: ['id'],
+    },
+  },
+  {
+    name: 'getJobs',
+    description: 'Get all job titles and salary ranges.',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+    },
+  },
+  {
+    name: 'getJobById',
+    description: 'Get a specific job by ID.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: {
+          type: 'number',
+          description: 'Job ID',
         },
       },
       required: ['id'],
@@ -83,81 +229,53 @@ const tools: Tool[] = [
   },
 ];
 
-// Database connection
-let dataSource: any;
+// Tool handlers - call REST API endpoints
+async function handleGetEmployees(args: any) {
+  let endpoint = '/employees';
+  const params = new URLSearchParams();
 
-async function initializeDatabase() {
-  dataSource = await createConnection({
-    type: 'mysql',
-    host: process.env.DB_HOST || 'localhost',
-    port: parseInt(process.env.DB_PORT || '3306', 10),
-    username: process.env.DB_USERNAME || 'root',
-    password: process.env.DB_PASSWORD || 'root',
-    database: process.env.DB_DATABASE || 'hr',
-    entities: [User],
-    synchronize: false,
-    logging: false,
-  });
-}
-
-// Tool handlers
-async function handleGetUsers() {
-  const userRepository = dataSource.getRepository(User);
-  const users = await userRepository.find({ order: { id: 'DESC' } });
-
-  return {
-    content: [
-      {
-        type: 'text',
-        text: JSON.stringify(
-          {
-            success: true,
-            count: users.length,
-            users: users,
-          },
-          null,
-          2,
-        ),
-      },
-    ],
-  };
-}
-
-async function handleCreateUser(args: any) {
-  const userRepository = dataSource.getRepository(User);
-  const user = userRepository.create({
-    name: args.name,
-    email: args.email,
-    role: args.role,
-  });
-  const savedUser = await userRepository.save(user);
-
-  return {
-    content: [
-      {
-        type: 'text',
-        text: JSON.stringify(
-          {
-            success: true,
-            message: 'User created successfully',
-            user: savedUser,
-          },
-          null,
-          2,
-        ),
-      },
-    ],
-  };
-}
-
-async function handleGetUserById(args: any) {
-  const userRepository = dataSource.getRepository(User);
-  const user = await userRepository.findOne({ where: { id: args.id } });
-
-  if (!user) {
-    throw new Error(`User with ID ${args.id} not found`);
+  if (args.departmentId) {
+    params.append('departmentId', args.departmentId.toString());
+  }
+  if (args.managerId) {
+    params.append('managerId', args.managerId.toString());
   }
 
+  if (params.toString()) {
+    endpoint += `?${params.toString()}`;
+  }
+
+  const data = await fetchAPI(endpoint);
+
+  return {
+    content: [
+      {
+        type: 'text',
+        text: JSON.stringify(data, null, 2),
+      },
+    ],
+  };
+}
+
+async function handleGetEmployeeById(args: any) {
+  const data = await fetchAPI(`/employees/${args.id}`);
+
+  return {
+    content: [
+      {
+        type: 'text',
+        text: JSON.stringify(data, null, 2),
+      },
+    ],
+  };
+}
+
+async function handleCreateEmployee(args: any) {
+  const data = await fetchAPI('/employees', {
+    method: 'POST',
+    body: JSON.stringify(args),
+  });
+
   return {
     content: [
       {
@@ -165,7 +283,8 @@ async function handleGetUserById(args: any) {
         text: JSON.stringify(
           {
             success: true,
-            user: user,
+            message: 'Employee created successfully',
+            data: data,
           },
           null,
           2,
@@ -175,15 +294,12 @@ async function handleGetUserById(args: any) {
   };
 }
 
-async function handleDeleteUser(args: any) {
-  const userRepository = dataSource.getRepository(User);
-  const user = await userRepository.findOne({ where: { id: args.id } });
-
-  if (!user) {
-    throw new Error(`User with ID ${args.id} not found`);
-  }
-
-  await userRepository.remove(user);
+async function handleUpdateEmployee(args: any) {
+  const { id, ...updateData } = args;
+  const data = await fetchAPI(`/employees/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(updateData),
+  });
 
   return {
     content: [
@@ -192,11 +308,86 @@ async function handleDeleteUser(args: any) {
         text: JSON.stringify(
           {
             success: true,
-            message: `User with ID ${args.id} deleted successfully`,
+            message: 'Employee updated successfully',
+            data: data,
           },
           null,
           2,
         ),
+      },
+    ],
+  };
+}
+
+async function handleDeleteEmployee(args: any) {
+  await fetchAPI(`/employees/${args.id}`, {
+    method: 'DELETE',
+  });
+
+  return {
+    content: [
+      {
+        type: 'text',
+        text: JSON.stringify(
+          {
+            success: true,
+            message: `Employee with ID ${args.id} deleted successfully`,
+          },
+          null,
+          2,
+        ),
+      },
+    ],
+  };
+}
+
+async function handleGetDepartments() {
+  const data = await fetchAPI('/departments');
+
+  return {
+    content: [
+      {
+        type: 'text',
+        text: JSON.stringify(data, null, 2),
+      },
+    ],
+  };
+}
+
+async function handleGetDepartmentById(args: any) {
+  const data = await fetchAPI(`/departments/${args.id}`);
+
+  return {
+    content: [
+      {
+        type: 'text',
+        text: JSON.stringify(data, null, 2),
+      },
+    ],
+  };
+}
+
+async function handleGetJobs() {
+  const data = await fetchAPI('/jobs');
+
+  return {
+    content: [
+      {
+        type: 'text',
+        text: JSON.stringify(data, null, 2),
+      },
+    ],
+  };
+}
+
+async function handleGetJobById(args: any) {
+  const data = await fetchAPI(`/jobs/${args.id}`);
+
+  return {
+    content: [
+      {
+        type: 'text',
+        text: JSON.stringify(data, null, 2),
       },
     ],
   };
@@ -204,8 +395,8 @@ async function handleDeleteUser(args: any) {
 
 // Main function
 async function main() {
-  // Initialize database
-  await initializeDatabase();
+  console.error(`HR Management MCP Server starting...`);
+  console.error(`API Base URL: ${API_BASE_URL}`);
 
   // Create MCP server
   const server = new Server(
@@ -221,28 +412,55 @@ async function main() {
   );
 
   // List tools handler
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({
-    tools,
-  }));
+  server.setRequestHandler(ListToolsRequestSchema, async () => {
+    console.error(`Listing ${tools.length} available tools`);
+    return { tools };
+  });
 
   // Call tool handler
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
+    const { name, arguments: args } = request.params;
+    console.error(`Tool called: ${name} with args:`, JSON.stringify(args));
+
     try {
-      const { name, arguments: args } = request.params;
+      let result;
 
       switch (name) {
-        case 'getUsers':
-          return await handleGetUsers();
-        case 'createUser':
-          return await handleCreateUser(args);
-        case 'getUserById':
-          return await handleGetUserById(args);
-        case 'deleteUser':
-          return await handleDeleteUser(args);
+        case 'getEmployees':
+          result = await handleGetEmployees(args || {});
+          break;
+        case 'getEmployeeById':
+          result = await handleGetEmployeeById(args);
+          break;
+        case 'createEmployee':
+          result = await handleCreateEmployee(args);
+          break;
+        case 'updateEmployee':
+          result = await handleUpdateEmployee(args);
+          break;
+        case 'deleteEmployee':
+          result = await handleDeleteEmployee(args);
+          break;
+        case 'getDepartments':
+          result = await handleGetDepartments();
+          break;
+        case 'getDepartmentById':
+          result = await handleGetDepartmentById(args);
+          break;
+        case 'getJobs':
+          result = await handleGetJobs();
+          break;
+        case 'getJobById':
+          result = await handleGetJobById(args);
+          break;
         default:
           throw new Error(`Unknown tool: ${name}`);
       }
+
+      console.error(`Tool ${name} completed successfully`);
+      return result;
     } catch (error: any) {
+      console.error(`Tool ${name} failed:`, error.message);
       return {
         content: [
           {
@@ -260,6 +478,7 @@ async function main() {
   await server.connect(transport);
 
   console.error('HR Management MCP Server running on stdio');
+  console.error('Waiting for requests from Cursor...');
 }
 
 // Run the server
@@ -267,4 +486,3 @@ main().catch((error) => {
   console.error('Fatal error:', error);
   process.exit(1);
 });
-

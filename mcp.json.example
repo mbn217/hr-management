@@ -4,13 +4,8 @@
       "command": "node",
       "args": ["C:\\Users\\MohamedNheri(US)\\angular-projects\\hr-management\\dist\\mcp.server.js"],
       "env": {
-        "DB_HOST": "localhost",
-        "DB_PORT": "3306",
-        "DB_USERNAME": "root",
-        "DB_PASSWORD": "root",
-        "DB_DATABASE": "hr"
+        "API_BASE_URL": "http://localhost:3000"
       }
     }
   }
 }
-

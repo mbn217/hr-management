@@ -1,178 +1,342 @@
 # MCP Module - Model Context Protocol
 
-This module implements a **Model Context Protocol (MCP)** server for AI assistants like Cursor to interact with the HR Management database.
+This module implements a **Model Context Protocol (MCP)** server that acts as a bridge between AI assistants (like Cursor) and your HR Management REST API.
 
-## 🚀 Transport: STDIO
+## 🚀 How It Works
 
-The MCP server uses **stdin/stdout** communication, which is the standard way Cursor and other AI assistants interact with MCP servers.
+The MCP server **calls your existing REST API endpoints** instead of accessing the database directly. This provides:
 
-## 📦 Features
+- ✅ **Single source of truth** - All business logic stays in your NestJS API
+- ✅ **No database duplication** - MCP server is a thin wrapper
+- ✅ **Easy to extend** - Add new tools by wrapping existing endpoints
+- ✅ **Consistent validation** - Uses your existing DTOs and validators
 
-- **Users Module**: Full CRUD operations for managing MCP users
-- **Standalone Server**: Runs independently via stdio transport
-- **Type-Safe**: Built with TypeScript and Zod validation
-- **Database Integration**: Uses TypeORM with MySQL
+```
+┌─────────────┐
+│   Cursor    │ "Show me all employees"
+└──────┬──────┘
+       │ stdio
+       ▼
+┌─────────────┐
+│ MCP Server  │ Translates to HTTP request
+└──────┬──────┘
+       │ HTTP
+       ▼
+┌─────────────┐
+│  NestJS API │ GET /employees
+│  (port 3000)│
+└──────┬──────┘
+       │
+       ▼
+┌─────────────┐
+│   MySQL DB  │
+└─────────────┘
+```
 
 ## 🛠️ Available Tools
 
-### 1. getUsers
-Retrieve all users from the database.
+### Employee Management
 
-**Input:** None
-
-**Output:** List of all users with details (id, name, email, role, timestamps)
-
-### 2. createUser
-Create a new user in the database.
+#### 1. getEmployees
+Get all employees or filter by department/manager.
 
 **Input:**
-- `name` (string, required): User full name (2-100 characters)
-- `email` (string, required): User email address (must be unique)
-- `role` (string, optional): User role (e.g., admin, user, manager)
+- `departmentId` (number, optional): Filter by department
+- `managerId` (number, optional): Filter by manager
 
-**Output:** Created user object
+**Calls:** `GET /employees?departmentId=X&managerId=Y`
 
-### 3. getUserById
-Get a specific user by their ID.
+---
 
-**Input:**
-- `id` (number, required): User ID
-
-**Output:** User object
-
-### 4. deleteUser
-Delete a user by their ID.
+#### 2. getEmployeeById
+Get detailed information about a specific employee.
 
 **Input:**
-- `id` (number, required): User ID to delete
+- `id` (number, required): Employee ID
 
-**Output:** Success confirmation message
+**Calls:** `GET /employees/:id`
+
+---
+
+#### 3. createEmployee
+Create a new employee.
+
+**Input:**
+- `first_name` (string, optional)
+- `last_name` (string, required)
+- `email` (string, required)
+- `phone_number` (string, optional)
+- `hire_date` (string, required) - YYYY-MM-DD format
+- `job_id` (number, required)
+- `salary` (number, required)
+- `manager_id` (number, optional)
+- `department_id` (number, optional)
+
+**Calls:** `POST /employees`
+
+---
+
+#### 4. updateEmployee
+Update an existing employee.
+
+**Input:**
+- `id` (number, required): Employee ID
+- Any fields from createEmployee (all optional)
+
+**Calls:** `PATCH /employees/:id`
+
+---
+
+#### 5. deleteEmployee
+Delete an employee by ID.
+
+**Input:**
+- `id` (number, required): Employee ID
+
+**Calls:** `DELETE /employees/:id`
+
+---
+
+### Department Management
+
+#### 6. getDepartments
+Get all departments.
+
+**Calls:** `GET /departments`
+
+---
+
+#### 7. getDepartmentById
+Get a specific department by ID.
+
+**Input:**
+- `id` (number, required): Department ID
+
+**Calls:** `GET /departments/:id`
+
+---
+
+### Job Management
+
+#### 8. getJobs
+Get all job titles and salary ranges.
+
+**Calls:** `GET /jobs`
+
+---
+
+#### 9. getJobById
+Get a specific job by ID.
+
+**Input:**
+- `id` (number, required): Job ID
+
+**Calls:** `GET /jobs/:id`
+
+---
 
 ## 📋 Setup
 
-### 1. Create the Database Table
-
-The MCP users are stored in a separate table `mcp_users`. Run the SQL script:
+### 1. Build the MCP Server
 
 ```bash
-docker exec -i hr-mysql mysql -u root -proot hr < database/create-mcp-users-table.sql
+npm run build
 ```
 
-### 2. Build the MCP Server
+This creates `dist/mcp.server.js`.
 
-```bash
-npm run build:mcp
-# or
-npm run build  # builds both main app and MCP server
-```
+### 2. Configure Cursor
 
-### 3. Configure Cursor
-
-Add this to your Cursor's `mcp.json` (usually at `~/.cursor/mcp.json` or in your workspace):
+Add to your Cursor's `mcp.json` (see `mcp.json.example`):
 
 ```json
 {
   "mcpServers": {
     "hr-management": {
       "command": "node",
-      "args": ["dist/mcp.server.js"],
+      "args": ["C:\\Users\\YourUsername\\path\\to\\hr-management\\dist\\mcp.server.js"],
       "env": {
-        "DB_HOST": "localhost",
-        "DB_PORT": "3306",
-        "DB_USERNAME": "root",
-        "DB_PASSWORD": "root",
-        "DB_DATABASE": "hr"
+        "API_BASE_URL": "http://localhost:3000"
       }
     }
   }
 }
 ```
 
-**Important:** Make sure to use the **absolute path** to `dist/mcp.server.js` in your production setup!
+**Important:**
+- Use the **absolute path** to `dist/mcp.server.js`
+- Ensure your NestJS API is running on port 3000
+- Use `API_BASE_URL` env var to change the API endpoint
 
-### 4. Test the MCP Server (Optional)
+### 3. Start Your API
 
-You can test the server manually (not recommended for regular use):
+The MCP server needs your NestJS API to be running:
 
 ```bash
-npm run start:mcp
+npm run start:dev
 ```
 
-This will start the server and wait for stdin input in JSON-RPC 2.0 format.
+This starts the API on `http://localhost:3000`.
 
-## 🗂️ Project Structure
+### 4. Restart Cursor
 
-```
-src/mcp/
-├── entities/
-│   └── user.entity.ts         # User entity for mcp_users table
-├── dto/
-│   └── create-user.dto.ts     # DTO for creating users
-├── services/
-│   └── users.service.ts       # Business logic for users
-└── README.md                  # This file
+Completely close and reopen Cursor for the MCP configuration to take effect.
 
-src/
-└── mcp.server.ts              # Standalone MCP server entry point
-
-database/
-└── create-mcp-users-table.sql # SQL script to create mcp_users table
-
-mcp.json                       # MCP configuration example
-tsconfig.mcp.json              # TypeScript config for MCP server
-```
+---
 
 ## 📝 Usage in Cursor
 
-Once configured, you can ask Cursor AI:
+Once configured, you can interact with your HR API through natural language:
 
-- "Show me all users from the MCP database"
-- "Create a new user with name John Doe and email john@example.com"
-- "Get user with ID 3"
-- "Delete user with ID 5"
+### Examples:
 
-Cursor will automatically call the appropriate MCP tools!
+**Get all employees:**
+```
+"Show me all employees"
+```
 
-## 🔒 Security Notes
+**Filter employees by department:**
+```
+"Get all employees in department 5"
+```
 
-- **Never commit** your actual database credentials
-- Use environment variables for sensitive data
-- Consider using `.env` files (ignored by git)
-- In production, use proper authentication and authorization
+**Get specific employee:**
+```
+"Show me employee with ID 100"
+```
 
-## 🧪 Testing
+**Create a new employee:**
+```
+"Create a new employee named John Doe with email john.doe@company.com, 
+hired on 2024-01-15, job ID 5, salary 75000, in department 3"
+```
+
+**Update an employee:**
+```
+"Update employee 105 to change their salary to 85000 and department to 4"
+```
+
+**Delete an employee:**
+```
+"Delete employee with ID 110"
+```
+
+**Get departments:**
+```
+"Show me all departments"
+```
+
+**Get jobs:**
+```
+"What job positions are available?"
+```
+
+---
+
+## 🔧 Adding New Tools
+
+To add a new tool (e.g., for Locations):
+
+### Step 1: Define the tool in `src/mcp.server.ts`
+
+```typescript
+{
+  name: 'getLocations',
+  description: 'Get all office locations',
+  inputSchema: {
+    type: 'object',
+    properties: {},
+  },
+}
+```
+
+### Step 2: Add the handler function
+
+```typescript
+async function handleGetLocations() {
+  const data = await fetchAPI('/locations');
+  return {
+    content: [
+      {
+        type: 'text',
+        text: JSON.stringify(data, null, 2),
+      },
+    ],
+  };
+}
+```
+
+### Step 3: Add to the switch statement
+
+```typescript
+case 'getLocations':
+  result = await handleGetLocations();
+  break;
+```
+
+### Step 4: Rebuild
 
 ```bash
-# Build and verify
 npm run build:mcp
-
-# Check the compiled output
-ls -la dist/mcp.server.js
 ```
+
+That's it! Your new tool is now available in Cursor.
+
+---
 
 ## 🐛 Troubleshooting
 
-### "Cannot find module" errors
-- Run `npm install` to ensure all dependencies are installed
-- Rebuild with `npm run build:mcp`
+### Issue: "Failed to fetch http://localhost:3000/..."
 
-### "Connection refused" errors
-- Ensure MySQL is running: `docker ps`
-- Check `.env` file has correct DB credentials
-- Verify the database exists: `docker exec hr-mysql mysql -u root -proot -e "SHOW DATABASES;"`
+**Solutions:**
+1. ✅ Ensure NestJS API is running: `npm run start:dev`
+2. ✅ Check the API is accessible: `curl http://localhost:3000/employees`
+3. ✅ Verify `API_BASE_URL` in `mcp.json` is correct
 
-### Cursor shows "Loading tools..."
-- Check that the path to `mcp.server.js` in `mcp.json` is absolute
-- Ensure the build was successful
-- Restart Cursor after updating `mcp.json`
+### Issue: "Loading tools..." never completes
 
-### Tools not appearing
-- Verify the build output: `cat dist/mcp.server.js | grep "tools"`
-- Check Cursor's logs for any error messages
-- Ensure the `mcp_users` table exists in the database
+**Solutions:**
+1. ✅ Check the path in `mcp.json` is absolute and correct
+2. ✅ Rebuild: `npm run build`
+3. ✅ Completely restart Cursor
+
+### Issue: Tools work but return errors
+
+**Solutions:**
+1. ✅ Check API logs for error details
+2. ✅ Verify the endpoint works directly: `curl http://localhost:3000/employees`
+3. ✅ Check that database is running: `docker ps`
+
+### Issue: "API request failed (404)"
+
+**Solutions:**
+1. ✅ Verify the endpoint exists in your NestJS API
+2. ✅ Check the URL being called in the MCP server logs
+3. ✅ Ensure you're using the correct HTTP method (GET, POST, etc.)
+
+---
+
+## 🔒 Security Notes
+
+- The MCP server runs **locally** on your machine
+- It only calls your **local API** (no external requests)
+- API credentials are managed by your NestJS app
+- Consider adding authentication headers if needed
+
+---
 
 ## 📚 Resources
 
 - [MCP SDK Documentation](https://github.com/modelcontextprotocol/sdk)
-- [Context7 MCP Nest](https://github.com/rekog-labs/mcp-nest)
-- [TypeORM Documentation](https://typeorm.io/)
+- [Cursor MCP Setup](https://docs.cursor.com/mcp)
+- [NestJS Documentation](https://docs.nestjs.com/)
+
+---
+
+## 🎉 Benefits of This Architecture
+
+1. **Separation of Concerns**: MCP server doesn't need to know about database schemas
+2. **Reusability**: Any tool that can call your API can use these endpoints
+3. **Consistency**: Same validation and error handling as your API
+4. **Scalability**: Easy to add new tools by wrapping new endpoints
+5. **Testability**: Test your API independently of the MCP server
