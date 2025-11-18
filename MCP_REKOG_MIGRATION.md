@@ -58,6 +58,7 @@ export class EmployeesTool {
     McpModule.forRoot({
       name: 'hr-management-mcp',
       version: '1.0.0',
+      transport: McpTransportType.STDIO,  // ← CRITICAL: Must specify STDIO!
     }),
     // ... other modules
   ],
@@ -70,6 +71,8 @@ export class EmployeesTool {
 })
 export class AppModule {}
 ```
+
+**⚠️ IMPORTANT:** The `transport: McpTransportType.STDIO` configuration is **required** for Cursor to communicate with the MCP server!
 
 ### 4. New Entry Point
 

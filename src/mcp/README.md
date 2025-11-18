@@ -132,6 +132,7 @@ The tools are registered in `app.module.ts`:
     McpModule.forRoot({
       name: 'hr-management-mcp',
       version: '1.0.0',
+      transport: McpTransportType.STDIO,  // ← CRITICAL: Must specify STDIO transport!
     }),
     // ... other modules
   ],
@@ -144,6 +145,8 @@ The tools are registered in `app.module.ts`:
 })
 export class AppModule {}
 ```
+
+**⚠️ IMPORTANT:** You **must** specify `transport: McpTransportType.STDIO` for Cursor integration!
 
 ### 2. Build the Project
 
